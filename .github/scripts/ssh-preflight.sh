@@ -14,7 +14,9 @@
 #   SSH_PORT              required, the deploy port.
 #   SSH_USER              required, the deploy user.
 #   SSH_PREFLIGHT_ATTEMPTS      optional, how many attempts (default 3).
-#   SSH_PREFLIGHT_RETRY_WAIT    optional, seconds between attempts (default 10).
+#   SSH_PREFLIGHT_RETRY_WAIT    optional, seconds before the first retry
+#                               (default 10). Every further retry waits twice
+#                               as long, so a flaky network gets more room.
 #
 # Exit code 0 when the server accepted the key.
 
@@ -51,9 +53,17 @@ elif ! ssh-keygen -y -f "$HOME/.ssh/id_rsa" > /dev/null 2>&1; then
 fi
 
 if [ -n "${DEPLOY_KNOWN_HOSTS:-}" ]; then
-  printf '%s\n' "$DEPLOY_KNOWN_HOSTS" >> "$HOME/.ssh/known_hosts"
+  printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+  chmod 600 "$HOME/.ssh/known_hosts"
 elif [ ! -s "$HOME/.ssh/known_hosts" ]; then
-  echo "::warning::there is no known_hosts entry for $SSH_HOST: the host key will be trusted on first use" >&2
+  echo "::error::there is no known_hosts entry for $SSH_HOST:$SSH_PORT: set the SSH_KNOWN_HOSTS secret with the host key" >&2
+  exit 1
+fi
+
+if ! ssh-keygen -F "[$SSH_HOST]:$SSH_PORT" -f "$HOME/.ssh/known_hosts" > /dev/null 2>&1 \
+  && ! ssh-keygen -F "$SSH_HOST" -f "$HOME/.ssh/known_hosts" > /dev/null 2>&1; then
+  echo "::error::the known_hosts entry does not contain $SSH_HOST:$SSH_PORT: update the SSH_KNOWN_HOSTS secret with the current host key" >&2
+  exit 1
 fi
 printf 'Host *\n  HostKeyAlgorithms +ssh-rsa\n  PubkeyAcceptedAlgorithms +ssh-rsa\n' > "$HOME/.ssh/config"
 
@@ -61,14 +71,14 @@ output=""
 attempt=1
 while [ "$attempt" -le "$attempts" ]; do
   if output=$(ssh -p "$SSH_PORT" -o BatchMode=yes -o ConnectTimeout=15 \
-      -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" 'true' 2>&1); then
+      -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" 'true' 2>&1); then
     echo "SSH preflight OK"
     exit 0
   fi
   echo "SSH preflight attempt $attempt/$attempts failed: $output" >&2
 
   case "$(printf '%s' "$output" | tr '[:upper:]' '[:lower:]')" in
-    *"permission denied"* | *"publickey"*)
+    *"permission denied"* | *"publickey"* | *"authentication failed"* | *"access denied"*)
       echo "::error::the deploy key is not authorized on $SSH_USER@$SSH_HOST:$SSH_PORT. Add its public key in the hosting panel (SSH Keys) before releasing." >&2
       exit 1
       ;;
@@ -82,6 +92,7 @@ while [ "$attempt" -le "$attempts" ]; do
   if [ "$attempt" -le "$attempts" ]; then
     echo "SSH preflight: retrying in ${retry_wait}s" >&2
     sleep "$retry_wait"
+    retry_wait=$((retry_wait * 2))
   fi
 done
 
