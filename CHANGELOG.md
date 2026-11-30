@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- **`backend/DEPLOYMENT_CHECKLIST.md`**: la checklist de despliegue ahora documenta el pipeline de GitHub Actions (`.github/workflows/release.yml`) y las URLs reales de los repositorios en GitHub, en lugar del pipeline retirado de GitLab CI. Se reemplazó la sección "12. GitLab CI/CD (Auto-Deploy Alternativo)" por una que describe los triggers (`push`, `pull_request`, `workflow_dispatch`), el job `release_gate`, los jobs de lint/test/build, el job `workflow_scripts` que ejecuta la suite de 23 casos del preflight SSH, y los jobs de deploy/rollback. Se actualizaron las variables de GitLab CI a secrets/variables de GitHub (`SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `DEPLOY_PATH_BACKEND`, `DEPLOY_PATH_FRONTEND`, `VITE_*`). Se corrigieron las URLs de clonación: SSO server en `github.com/dowardev/sso`, portafolio en `github.com/dowardev/portafolio` (monorepo, sin `portfolio-backend` separado). Se corrigió la referencia a `DEPLOY.md` para que apunte a la sección que documenta el pipeline real.
+
 ### Fixed
 - **`.github/workflows/release.yml`**: the deploy key preflight no longer reports every failure as "the deploy key is not authorized". The check moved to `.github/scripts/ssh-preflight.sh` and it tells apart a rejected key, a stale host key and an unreachable server, because each one needs a different fix; an unreachable server is now retried three times instead of failing the release on the first timeout. The script has its own test (`.github/scripts/ssh-preflight.test.sh`), run by the `workflow_scripts` job on every workflow run, pull requests and releases.
 
