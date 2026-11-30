@@ -390,7 +390,7 @@ VITE_SSO_URL=https://sso.miapp.com/api/
 
 ```bash
 pnpm install
-ionic build --prod
+pnpm run build
 ```
 
 ### 7.3 Desplegar
