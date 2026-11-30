@@ -183,7 +183,7 @@ cd /var/www/sso-server
 
 ```bash
 # Clonar repositorio
-git clone https://gitlab.com/dowardev/sso-server.git .
+git clone https://github.com/dowardev/sso.git .
 
 # Copiar configuración de producción
 cp .env.example.production .env
@@ -281,8 +281,11 @@ cd /var/www/portafolio-backend
 ### 6.2 Clonar y configurar
 
 ```bash
-# Clonar repositorio
-git clone https://gitlab.com/dowardev/portfolio-backend.git .
+# El backend vive dentro del monorepo portafolio, no hay repositorio separado
+# Clonar el monorepo y entrar al directorio backend
+git clone https://github.com/dowardev/portafolio.git /tmp/portafolio
+cp -r /tmp/portafolio/backend/* .
+rm -rf /tmp/portafolio
 
 # Copiar configuración de producción
 cp .env.example.production .env
@@ -591,25 +594,52 @@ php artisan tinker --execute="config('app.sso_url')"
 
 ---
 
-## 12. GitLab CI/CD (Auto-Deploy Alternativo)
+## 12. GitHub Actions (Auto-Deploy)
 
-Los archivos `.gitlab-ci.yml` en `backend/` y `frontend/` permiten deploy automático en lugar del proceso manual.
+El workflow `.github/workflows/release.yml` en la raíz del monorepo ejecuta el pipeline completo de CI/CD: lint, tests, build, deploy y rollback.
 
-### Cómo funciona
-1. Pushear un tag semántico: `git tag -a v1.0.0 -m "Release" && git push origin v1.0.0`
-2. GitLab CI ejecuta pipeline: lint → test → build → package → deploy
-3. Solo tags `vX.Y.Z` disparan deploy (pushes normales no)
+### Disparadores (triggers)
+- **pull_request**: ejecuta lint, tests y builds (sin deploy)
+- **push tags `v*.*.*`** (semver válido, p. ej. `v1.0.0`, `v2.3.4-rc.1`): ejecuta todo el pipeline incluyendo deploy
+- **workflow_dispatch**: permite disparar rollback manual (`backend`, `frontend` o `both`, con tag opcional)
 
-### Variables necesarias en GitLab UI
-`SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `DEPLOY_PATH_BACKEND`, `DEPLOY_PATH_FRONTEND`, `VITE_API_URL`
+### Jobs y etapas
+1. **release_gate**: verifica que el tag sea semver válido (`^vX.Y.Z(-(alpha|beta|rc|dryrun).N)?$`). Expone output `release: true|false` que usan los demás jobs.
+2. **Lint stage** (paralelo): `backend_lint` (pint), `frontend_lint` (oxlint + eslint).
+3. **Test stage** (paralelo, tras lint): `backend_test` (PHPUnit/SQLite en memoria), `frontend_test` (vitest unit).
+4. **Build stage** (paralelo): `backend_assets_build` (vite build assets), `backend_build` (composer install --no-dev, cache config/route, artifact `backend-build`), `frontend_build` (vite build con `VITE_*` inlined, artifact `frontend-build`).
+5. **Preflight SSH** (`ssh_preflight`): corre en paralelo con los builds **solo en release o workflow_dispatch**. Valida que la deploy key esté autorizada en el servidor **antes** de construir. Clasifica la causa de fallo:
+   - **llave rechazada** (`Permission denied (publickey)`): la clave pública no está autorizada en el panel del hosting.
+   - **host key caduca** (`Host key verification failed`): la entrada `known_hosts` no coincide; actualizar `SSH_KNOWN_HOSTS`.
+   - **servidor inalcanzable** (timeout): reintenta **3 veces con backoff exponencial** (10s, 20s, 40s) antes de fallar.
+   - **puerto inválido** o **llave inválida**: falla rápido sin intentar conectar.
+   Requiere una entrada `known_hosts` para `[$SSH_HOST]:$SSH_PORT` (o `$SSH_HOST`).
+6. **workflow_scripts**: ejecuta la suite de 23 casos de `.github/scripts/ssh-preflight.test.sh` (stub SSH que reproduce cada fallo) en **cada** corrida del workflow (PR, tag, dispatch).
+7. **Deploy stage** (solo `release == true`): `backend_deploy` y `frontend_deploy` descargan sus artifacts, arman tarball excluyendo `.env*`, `vendor`, `node_modules`, `storage/*`, `bootstrap/cache/*.php`, copian por SCP y en el servidor corren `composer install --no-dev --optimize-autoloader`, migraciones y cache.
+8. **Rollback stage** (`workflow_dispatch` con `rollback_target` y `tag` opcional): `rollback_backend` y `rollback_frontend` hacen checkout del tag anterior (o el indicado), reconstruyen y despliegan igual que el deploy normal.
 
-> Ver [DEPLOY.md §9](../DEPLOY.md#9-gitlab-cicd-auto-deploy-alternativa-a-manual) para detalles completos.
+### Secrets y Variables (Configuración en GitHub → Settings → Secrets and variables → Actions)
+| Tipo | Nombres | Descripción |
+|------|---------|-------------|
+| **Repository secrets** | `SSH_PRIVATE_KEY` | Clave privada Ed25519/RSA para deploy (contenido completo, incl. headers). |
+| | `SSH_KNOWN_HOSTS` | Contenido de `known_hosts` con la llave del host (`[$HOST]:$PORT ssh-ed25519 …`). |
+| **Repository variables** | `SSH_HOST` | Host/IP del servidor de deploy. |
+| | `SSH_PORT` | Puerto SSH (1–65535). |
+| | `SSH_USER` | Usuario SSH en el servidor. |
+| | `DEPLOY_PATH_BACKEND` | Ruta absoluta en el servidor para el backend (p. ej. `/var/www/portafolio-backend`). |
+| | `DEPLOY_PATH_FRONTEND` | Ruta absoluta en el servidor para el frontend (p. ej. `/var/www/portafolio-frontend`). |
+| | `VITE_API_URL` | URL de la API backend (p. ej. `https://api.miapp.com/api/`). |
+| | `VITE_SSO_URL` | URL de la API SSO (p. ej. `https://sso.miapp.com/api/`). |
+| | `VITE_SSO_FRONTEND_URL` | URL del frontend SSO (p. ej. `https://sso.miapp.com`). |
+| | `VITE_SSO_CLIENT_ID` | Client ID del cliente SSO frontend. |
+
+> Ver [DEPLOY.md](../DEPLOY.md#9-github-actions-auto-deploy-manual-alternative) para detalles completos del pipeline y la configuración de secrets/variables.
 
 ---
 
 ## Contacto y Soporte
 
 Para reportar problemas o sugerencias, abrir un issue en:
-- SSO Server: https://gitlab.com/dowardev/sso-server
-- Backend Portafolio: https://gitlab.com/dowardev/portfolio-backend
-- Frontend: https://gitlab.com/dowardev/portafolio
+- SSO Server: https://github.com/dowardev/sso
+- Portafolio (monorepo backend + frontend): https://github.com/dowardev/portafolio
+- Herdrate UI: https://github.com/dowardev/herdrateUi
