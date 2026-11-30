@@ -40,11 +40,17 @@ composer install --no-dev --optimize-autoloader
 
 ### 2. Configure Environment
 
-Create the `backend/.env.production` file from the example and configure it with production values:
+Create the backend environment file from the example and configure it with production values:
 
 ```bash
-cp .env.production.example .env.production
+cp .env.production.example .env
 ```
+
+> Laravel always loads `.env`. The production-specific file is only read when
+> the hosting defines `APP_ENV=production` as a real environment variable,
+> which shared hosting does not guarantee. That is why `setup.sh` and the
+> deploy script both write `backend/.env`: it is the single source of truth
+> on the server.
 
 | Variable | Description | Example |
 |----------|-------------|---------|
@@ -71,7 +77,11 @@ cp .env.production.example .env.production
 
 ### 3. Upload Files
 
-Upload the entire `backend/` folder to your hosting. Common paths:
+Upload the `backend/` folder to your hosting. The deploy script builds a
+tarball instead of copying the folder as is: it excludes `.git`,
+`node_modules`, `vendor`, the environment files, `storage/*` and
+`bootstrap/cache/*.php`, and it keeps the `.env.production.example` template
+so `setup.sh` can create the real file on the server. Common paths:
 
 - Shared hosting: `/home/[user]/[project_folder]/`
 - cPanel: `/home/[user]/public_html/[project_folder]/`
@@ -80,15 +90,11 @@ Upload the entire `backend/` folder to your hosting. Common paths:
 
 **Important:** The production environment uses `CACHE_STORE=database`, `QUEUE_CONNECTION=database`, and `SESSION_DRIVER=database`. These require the `cache`, `jobs`, and `sessions` tables.
 
-Run these commands on your hosting (via SSH, terminal, or hosting panel):
+Run this on your hosting (via SSH, terminal, or hosting panel):
 
 ```bash
-# Generate optional table migrations (one-time)
-php artisan cache:table    # Required for CACHE_STORE=database
-php artisan queue:table    # Required for QUEUE_CONNECTION=database
-php artisan session:table  # Required for SESSION_DRIVER=database (if used)
-
-# Run all migrations (including optional tables)
+# Run all migrations; the framework creates the cache, jobs and sessions
+# tables if their migrations are missing
 php artisan migrate --force
 
 # Verify everything is migrated
@@ -100,7 +106,9 @@ php artisan route:cache
 php artisan view:cache
 ```
 
-> **Note:** If `php artisan migrate` fails with "Table 'cache' doesn't exist", it means `cache:table` was not executed. The `post-autoload-dump` Composer hook runs `migrate --force` automatically on `composer install`, but `cache:table` and `queue:table` must be run manually the first time.
+> **Note:** `php artisan migrate` creates the `cache`, `jobs` and `sessions` tables through the framework migrations, so no extra command is needed. Use `php artisan cache:table`, `php artisan queue:table` or `php artisan session:table` only if you customized those migrations.
+
+> **Note:** `composer install` does not run the migrations of an existing project: the `migrate --graceful` hook belongs to `post-create-project-cmd`, which only fires on a new project. The deploy script and `setup.sh` run `php artisan migrate --force` explicitly.
 
 ---
 
@@ -125,7 +133,7 @@ cp .env.production.example .env.production
 
 ```bash
 cd frontend
-ionic build --prod
+pnpm run build
 ```
 
 ### 3. Upload Files
@@ -329,12 +337,25 @@ git tag -a v1.0.0 -m "Release 1.0.0"
 git push origin v1.0.0
 ```
 
-The pipeline runs **only on tags** matching `vX.Y.Z`:
+The pipeline runs on three triggers:
+
+- **`pull_request`**: lint, tests and builds only. Nothing is deployed.
+- **`push` of a tag matching `vX.Y.Z`**: the full pipeline, including the deploy.
+- **`workflow_dispatch`**: the manual rollback.
+
+The tag is what triggers a deploy. Normal pushes to `main` **do not trigger
+deploy**.
+
+A `release_gate` job validates the tag before anything else runs: it checks
+the semver pattern and, when it does not match, no other job starts.
 
 - **Backend**: `lint` → `test` → `build` → `deploy` (tar+scp, runs `php artisan migrate --force`)
 - **Frontend**: `lint` → `test` → `build` → `deploy` → `rollback` (uploads compressed `dist/`)
 
-Normal pushes to `main` **do not trigger deploy**. Only semantic tags.
+The backend also builds its own Vite assets in the `backend_assets_build` job
+and uploads them as a separate `backend-assets` artifact. The backend tests
+run against an in-memory SQLite database, so no external database is needed
+to validate a pull request.
 
 ### Validation deploys (dryrun)
 
@@ -350,7 +371,9 @@ git push origin :refs/tags/v0.0.0-dryrun.1
 ```
 
 The pipeline accepts `vX.Y.Z`, `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`,
-`vX.Y.Z-rc.N`, and `vX.Y.Z-dryrun.N`. Anything else is ignored.
+`vX.Y.Z-rc.N`, and `vX.Y.Z-dryrun.N`. Anything else is ignored. The
+prerelease suffix needs the dot before the number: `v1.0.0-alpha.1`,
+`v1.0.0-beta.2`, `v1.0.0-rc.3`, `v1.0.0-dryrun.4`.
 
 ### Pipeline sequence (frontend)
 
@@ -366,19 +389,19 @@ graph LR
 ## 10. Local Deploy Script (CI/CD bypass)  (Script Automatizado — Un Comando)
 
 > **Este bloque (sección 10) es el enfoque SCRIPT LOCAL.**
-> Corrés **un comando** en tu máquina (`./scripts/deploy.sh --tag vX.Y.Z`); el script hace **lint + tests → build → tar → scp → ssh-deploy** (los **mismos pasos** que el pipeline completo de CI: lint, test, build, deploy).
+> Corrés **un comando** en tu máquina (`./scripts/deploy/deploy.sh --tag vX.Y.Z`); el script hace **lint + tests → build → tar → scp → ssh-deploy** (los **mismos pasos** que el pipeline completo de CI: lint, test, build, deploy).
 > Usalo cuando: querés automatización sin depender de CI/CD, preferís deployar desde tu laptop, o necesitás controlar el deploy manualmente.
 
-El script `scripts/deploy.sh` reproduce el pipeline completo de `.github/workflows/release.yml` (lint → test → build → deploy) y lo corre localmente por SSH. **Por defecto corre lint y tests** antes de buildear — si fallan, el deploy se aborta y no sube errores a producción.
+El script `scripts/deploy/deploy.sh` reproduce el pipeline completo de `.github/workflows/release.yml` (lint → test → build → deploy) y lo corre localmente por SSH. **Por defecto corre lint y tests** antes de buildear — si fallan, el deploy se aborta y no sube errores a producción.
 
 Podés saltar los checks con `--skip-checks` (solo para emergencias / hotfixes controlados):
 
 ```bash
 # Deploy normal: lint + tests + build + deploy (DEFAULT)
-./scripts/deploy.sh
+./scripts/deploy/deploy.sh
 
 # Saltar lint+tests — ÚSALO BAJO TU RESPONSABILIDAD
-./scripts/deploy.sh --skip-checks
+./scripts/deploy/deploy.sh --skip-checks
 ```
 
 ### Prerrequisitos
@@ -407,21 +430,21 @@ está commiteada como documentación.
 
 ```bash
 # Deploy normal: lint + tests + build + deploy (DEFAULT)
-./scripts/deploy.sh
+./scripts/deploy/deploy.sh
 
 # Saltar lint+tests — ÚSALO BAJO TU RESPONSABILIDAD
-./scripts/deploy.sh --skip-checks
+./scripts/deploy/deploy.sh --skip-checks
 
 # Solo un lado
-./scripts/deploy.sh --backend
-./scripts/deploy.sh --frontend
+./scripts/deploy/deploy.sh --backend
+./scripts/deploy/deploy.sh --frontend
 
 # Checkout de un tag y luego deploy
-./scripts/deploy.sh --tag v19.4.0
+./scripts/deploy/deploy.sh --tag v19.4.0
 
 # Imprime todos los comandos sin ejecutar scp/ssh — seguro para probar
 # sin credenciales y verificar que el wiring está bien
-./scripts/deploy.sh --dry-run
+./scripts/deploy/deploy.sh --dry-run
 ```
 
 ### Qué hace (1:1 con pipeline completo `.github/workflows/release.yml`)
@@ -429,8 +452,37 @@ está commiteada como documentación.
 **Pre-deploy checks (lint + test) — igual que stages `lint` y `test` del CI:**
 
 - Backend: `vendor/bin/pint --test` + `php artisan test`
-- Frontend: `pnpm run lint` + `pnpm run test:unit`
+- Frontend: `pnpm run lint` (oxlint y eslint) + `pnpm run test:unit` (vitest)
 - Se aborta si fallan (usa `--skip-checks` para saltar)
+
+Antes de compilar el frontend, el script verifica que el archivo de entorno
+de producción del frontend exista y tenga las cuatro variables `VITE_*`
+(`VITE_API_URL`, `VITE_SSO_URL`, `VITE_SSO_FRONTEND_URL`, `VITE_SSO_CLIENT_ID`)
+con valor: si falta alguna, aborta el deploy en lugar de publicar un bundle
+sin configurar. Los repositorios locales de Composer (`../packages/*`) se
+preparan dentro del tarball para que `composer install` los pueda resolver.
+
+El deploy sube también las plantillas de ejemplo de entorno al servidor, para
+que `setup.sh` pueda generar los archivos reales en el primer arranque.
+
+**Version check (informativo, nunca bloquea)** — compara la versión local con
+la publicada y deja el resultado en `PKG_CHECK_RESULT`:
+
+- `match`: la versión local y la publicada son iguales.
+- `local-newer`: la local es más nueva que la publicada.
+- `local-older`: la publicada es más nueva que la local.
+- `unpublished`: el paquete todavía no existe en el registro.
+- `unknown`: no se pudo leer la versión local.
+
+Se consulta el registro de npm (`VERSION_CHECK_PKG`) y el de Packagist
+(`COMPOSER_CHECK_PKG`); son opcionales y se activan por configuración.
+
+**Health check (opcional)** — si existe `scripts/hooks/health-check.sh` y es
+ejecutable, corre después del deploy; un código de salida distinto de cero
+marca el deploy como fallido.
+
+Con `--dry-run` el script imprime los comandos sin ejecutar `scp` ni `ssh`, y
+saltea el version check y el health check.
 
 **Backend deploy** espeja `backend_deploy`:
 
@@ -455,9 +507,9 @@ está commiteada como documentación.
 | Scenario | Recommendation |
 |----------|---------------|
 | Routine release, CI minutes available | Push tag → CI (section 9) |
-| CI minutes exhausted, urgent release | `./scripts/deploy.sh --tag vX.Y.Z` |
-| Want to verify deploy wiring before CI picks up the tag | `./scripts/deploy.sh --dry-run` |
-| Debug a deploy-specific failure on your machine | `./scripts/deploy.sh --backend` to isolate |
+| CI minutes exhausted, urgent release | `./scripts/deploy/deploy.sh --tag vX.Y.Z` |
+| Want to verify deploy wiring before CI picks up the tag | `./scripts/deploy/deploy.sh --dry-run` |
+| Debug a deploy-specific failure on your machine | `./scripts/deploy/deploy.sh --backend` to isolate |
 
 ### Notes
 

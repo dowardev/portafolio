@@ -1,6 +1,6 @@
 # Mi Portafolio
 
-Full-stack platform for software development professionals. Includes responsive web interface, Android mobile application and PWA support. Allows showcasing technical knowledge, completed projects, and a content management system for blog publications.
+Full-stack platform for software development professionals. Includes a responsive web interface. Allows showcasing technical knowledge, completed projects, and a content management system for blog publications.
 
 ## Demo
 
@@ -48,15 +48,16 @@ Access the production application at: [Production App](https://dowar.xyz)
 ### Frontend
 - Ionic Framework
 - Vue.js 3
-- Capacitor.js
 - Vite
 - Pinia (state management)
 - Axios (HTTP client)
+- `@dowardev/sso-client` (consumed through the `@tu-org/sso-client` alias)
 
 ### Backend
 - Laravel 11
 - Laravel Passport (OAuth2 token infrastructure)
 - lcobucci/jwt (JWT validation & DPoP proof verification)
+- `dowardev/sso-server` (SSO client library)
 - SQLite (development) / MySQL (production)
 
 ### External
@@ -98,9 +99,9 @@ SEO-friendly implementation for blog posts with social media sharing support.
 
 ## Prerequisites
 
-- Node.js LTS
-- pnpm (package manager)
-- PHP 8.2+
+- Node.js 24 (the CI runs this version; any recent LTS works locally)
+- pnpm 11.3.x (the `packageManager` field pins it; the CI uses 11.25.0)
+- PHP 8.4 (the CI runs this version; 8.2+ works locally)
 - Composer
 - MySQL (production) / SQLite (development)
 - **SSO Server** running (see section below)
@@ -111,8 +112,7 @@ SEO-friendly implementation for blog posts with social media sharing support.
 
 ```
 portafolio/
-├── frontend/          # Ionic/Vue application (web, mobile, PWA)
-│   └── android/       # Android project (Capacitor)
+├── frontend/          # Ionic/Vue application (web)
 ├── backend/           # Laravel API
 └── README.md          # This file
 ```
@@ -130,10 +130,10 @@ The SSO Server is a **separate external service** that provides centralized auth
 
 ### How to Integrate
 
-1. **Get the SSO Server**:
+1. **Get the SSO Server**: it lives in its own repository, `dowardev/sso`.
    ```bash
-   cd ../sso/back
-   # Follow installation instructions in its README
+   git clone https://github.com/dowardev/sso.git
+   # Follow the installation instructions in its README
    ```
 
 2. **Configure environment variables**:
@@ -197,7 +197,17 @@ For complete SSO Server details, see the SSO Server documentation.
 ./setup.sh
 ```
 
-The script runs all manual steps: `composer install`, `.env` creation, `key:generate`, **migrations** (including `cache`, `jobs`, `sessions` tables), and `pnpm install`.
+The script runs all manual steps: `composer install`, `.env` creation, `key:generate`, **migrations**, and `pnpm install`.
+
+Re-running it keeps the previous answers as defaults and skips the database
+prompts when the stored credentials already authenticate, so it is safe to run
+again after a failed deployment. It also detects the hosting environment: on
+shared hosting (cPanel) it skips the frontend build and explains how to build
+it locally and upload `dist/` instead.
+
+The script finishes with a health check of seven points: database connection,
+`APP_KEY`, `SSO_URL`, `SSO_CLIENT_SECRET`, pending migrations, storage
+writability and the configuration cache.
 
 ### 2. Manual Setup
 
@@ -210,21 +220,23 @@ Make sure the SSO Server is running. For setup instructions, consult the SSO Ser
 ```bash
 cd backend
 
-# Install dependencies (runs migrations automatically via post-install hook)
+# Install dependencies
 composer install
 
 # Configure environment
 cp .env.example .env
 php artisan key:generate
 
-# Run migrations (cache, jobs, sessions tables)
+# Run migrations
 php artisan migrate
 
 # Start server
 php artisan serve --port=8000
 ```
 
-> **Note:** The `cache`, `jobs`, and `sessions` database tables are required if `CACHE_STORE=database`, `QUEUE_CONNECTION=database`, or `SESSION_DRIVER=database`. Run `php artisan cache:table`, `php artisan queue:table`, or `php artisan session:table` if those migrations are missing, then `php artisan migrate`.
+> **Note:** `composer install` does not run the migrations of an existing project: the `migrate --graceful` hook belongs to `post-create-project-cmd`, which only fires on a new project. Run `php artisan migrate` by hand.
+
+> **Note:** The `cache`, `jobs`, and `sessions` tables are created by the framework migrations when they are missing, so `php artisan migrate` is enough. Use `php artisan cache:table`, `php artisan queue:table` or `php artisan session:table` only if you customized those migrations.
 
 #### Frontend
 
@@ -236,8 +248,6 @@ pnpm i
 
 # Start development server
 pnpm run dev
-# or
-ionic s
 ```
 
 ---
@@ -264,7 +274,7 @@ ionic s
 ### Development (all services)
 
 ```bash
-# Terminal 1: SSO Server
+# Terminal 1: SSO Server (its own repository, cloned next to this one)
 cd ../sso/back
 php artisan serve --port=8001
 
@@ -274,26 +284,7 @@ php artisan serve --port=8000
 
 # Terminal 3: Frontend
 cd frontend
-ionic s
-```
-
----
-
-## APK Generation (Android)
-
-### Testing
-
-```bash
-cd frontend/android
-./gradlew assembleDebug
-# APK at: app/build/outputs/apk/debug/
-```
-
-### Production
-
-```bash
-ionic cap open android
-# Configure signing and generate release build
+pnpm run dev
 ```
 
 ---
@@ -332,7 +323,7 @@ php artisan cache:table         # Generate cache table migration (if needed)
 php artisan queue:table         # Generate jobs table migration (if needed)
 
 # Frontend
-ionic build                     # Production build
+pnpm run build                   # Production build (vue-tsc + vite build)
 pnpm run dev                    # Development server
 ```
 

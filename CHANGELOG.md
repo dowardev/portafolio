@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+- **`README.md`**: la documentación ya no promete una app Android ni soporte PWA, que se eliminaron en 19.10.1. Se quitaron la referencia a Capacitor, la sección de generación de APK, el comando `ionic build` (el build real es `pnpm run build`) y la versión del CLI de Ionic de los prerrequisitos; se corrigieron las versiones de Node y PHP que usa la CI; y se documentaron el cliente SSO que consume el frontend, la librería SSO del backend y el comportamiento de `setup.sh` al reejecutarse y en hosting compartido.
+- **`DEPLOY.md`**: la sección de despliegue del backend explica que el archivo de entorno del servidor es `backend/.env` (Laravel siempre carga ese), que el deploy sube un tarball con exclusiones en lugar de la carpeta completa, y que las tablas de caché, colas y sesiones las crea la propia migración. La sección del pipeline aclara que también corre en pull requests y en workflow_dispatch, y documenta el gate de tags, el job de assets del backend y los tests en SQLite en memoria. La sección del script local documenta la validación de las variables `VITE_*` antes de compilar, el chequeo de versión contra npm y Packagist, el hook de health check y qué omite el modo `--dry-run`.
+- **`DEPLOY.md`**: la ruta del script de deploy estaba desactualizada en 12 lugares: el archivo vive en `scripts/deploy/deploy.sh`, no en `scripts/deploy.sh`.
+- **`README.md`, `DEPLOY.md`, `backend/DEPLOYMENT_CHECKLIST.md`**: el comando de build `ionic build --prod` no existe en este proyecto (el script real es `pnpm run build`, con `vue-tsc` y `vite`), y el servidor SSO se indicaba con una ruta local relativa en lugar de su repositorio.
+
 ### Fixed
 - **`.github/workflows/release.yml`**: the deploy key preflight no longer reports every failure as "the deploy key is not authorized". The check moved to `.github/scripts/ssh-preflight.sh` and it tells apart a rejected key, a stale host key and an unreachable server, because each one needs a different fix; an unreachable server is now retried three times instead of failing the release on the first timeout. The script has its own test (`.github/scripts/ssh-preflight.test.sh`), run by the `workflow_scripts` job on every workflow run, pull requests and releases.
 
