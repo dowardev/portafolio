@@ -76,7 +76,7 @@ gitignored para que cada desarrollador mantenga sus valores locales reales.
 - `config/sso.php` — SSO client configuration (lcobucci/jwt ^5.0)
 - **Authentication:** SSO client against external server (JWT + JWKS + DPoP)
 - **Database:** SQLite by default
-- **CI/CD:** GitLab CI (unified in root `.gitlab-ci.yml`, tag-based deploy on `v*`)
+- **CI/CD:** GitHub Actions (`.github/workflows/release.yml`, tag-based deploy on `v*`)
 
 ### Frontend (`frontend/`)
 - **Ionic 8** + **Vue 3** with Composition API
@@ -359,12 +359,12 @@ NEVER create git commits unless the user explicitly requests it. This overrides 
 
 ## Ticket / Issue Policy
 
-NEVER create or edit GitLab issues (or any external issue/ticket) without the user explicitly asking for it. Creating an issue is a mutation an agent must never do on its own initiative — even when a finding, follow-up, or proposal seems obvious. If you think an issue is warranted, propose it in the conversation and ask the user first; only create it after an explicit request. This also covers branch names derived from issues: do not branch off an issue that was not requested.
+NEVER create or edit GitHub issues (or any external issue/ticket) without the user explicitly asking for it. Creating an issue is a mutation an agent must never do on its own initiative — even when a finding, follow-up, or proposal seems obvious. If you think an issue is warranted, propose it in the conversation and ask the user first; only create it after an explicit request. This also covers branch names derived from issues: do not branch off an issue that was not requested.
 
 This rule exists because tickets (unlike code) are project-planning artifacts the user owns: content, priority, and even whether an item deserves a ticket are the user's decisions, not the agent's. The same applies to changelog/package edits that imply a release decision — propose, don't act.
 
 Before creating anything, search for open duplicates first:
-  GET /issues?state=opened&search=QUERY&per_page=20
+  gh issue list --repo dowardev/portafolio --state open --search "QUERY" --limit 20
 If a clear duplicate exists, do NOT create a second one: comment on the existing
 issue and ask the user (comment on the existing / create anyway).
 
