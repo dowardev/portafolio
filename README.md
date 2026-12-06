@@ -332,3 +332,4 @@ pnpm run dev                    # Development server
 ## License
 
 This project is licensed under [GPL-3.0-or-later](./LICENSE).
+[![Built with Gentle-AI](https://raw.githubusercontent.com/Gentleman-Programming/gentle-ai/main/docs/assets/brand/built-with-gentle-ai.png)](https://github.com/Gentleman-Programming/gentle-ai)
