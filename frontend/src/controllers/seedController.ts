@@ -10,7 +10,7 @@ import FreelanceCommentController from "./freelanceCommentController"
 import IntroController from "./introController"
 import SystemController from "./systemController"
 import { getApiConnector } from "@/apiConnector"
-import type { ExperienceItem, ProjectItem, CertificateItem, FreelancePlatform, FreelanceComment, TechnologyItem, TagItem } from "@/services/types"
+import type { ExperienceItem, ProjectItem, CertificateItem, FreelancePlatform, FreelanceComment, TagItem } from "@/services/types"
 
 export type SeedSection =
   | "info"
@@ -33,14 +33,6 @@ interface SeedSectionsParams {
   sections: SeedSection[]
 }
 
-const COMMON_ICONS = [
-  "logoVue", "logoReact", "logoAngular", "logoNode", "logoPython",
-  "logoLaravel", "logoGithub", "logoGitlab", "logoDocker", "logoAndroid",
-  "logoApple", "logoChrome", "logoFigma", "logoHtml5", "logoCss3",
-  "logoJavascript", "logoNpm", "logoYarn", "logoAmazon", "logoMicrosoft",
-  "logoSlack", "logoStackoverflow", "logoTwitter", "logoVimeo", "logoSass",
-]
-
 const TECH_NAMES = ["React", "Vue", "Node", "Python", "TypeScript", "Go", "Rust", "Laravel", "Docker", "Kubernetes"]
 const STATUSES = ["progress", "indeterminate", "finished"] as const
 
@@ -55,16 +47,6 @@ export default class SeedController {
   private freelancePlatformController = new FreelancePlatformController()
   private freelanceCommentController = new FreelanceCommentController()
   private introController = new IntroController()
-
-  private pickIcon(): string {
-    return faker.helpers.arrayElement(COMMON_ICONS)
-  }
-
-  private pickTechs(params: { min: number; max: number }): TechnologyItem[] {
-    const { min, max } = params
-    const names = faker.helpers.arrayElements(TECH_NAMES, { min, max })
-    return names.map((name) => ({ iconName: name.toLowerCase() }))
-  }
 
   private generateSkills(): Array<{ name: string; iconName: string; techs: Array<{ name: string; iconName: string }> }> {
     return [

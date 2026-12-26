@@ -5,3 +5,14 @@ allowBuilds:
   vue-demi: true
 minimumReleaseAgeExclude:
   - '@dowardev/sso-client'
+# Two level selectors only: a global override of minimatch breaks the
+# callable copy that ESLint loads, and a three level selector does not
+# survive the lockfile regeneration.
+overrides:
+  # oxfmt pins tinypool 2.1.0 exactly; the advisories are fixed in 2.1.2.
+  oxfmt>tinypool: 2.1.2
+  # @vue/test-utils pulls js-beautify, which pulls glob and editorconfig.
+  js-beautify>glob: 14.0.9
+  editorconfig>minimatch: 11.0.22
+  # vue-tsc pulls @vue/language-core, which pulls minimatch.
+  '@vue/language-core>minimatch': 11.0.22
