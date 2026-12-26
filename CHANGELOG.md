@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- **`backend/package.json`**: la construcción de los assets del backend pasa a Vite 6 (`^5.0` → `^6.4.6`). Vite 5 arrastraba nueve avisos, entre ellos el servidor de desarrollo expuesto a la red (`GHSA-p4f5-76q4-ffq7`) y la fuga de archivos fuera de `server.fs.allow`. `laravel-vite-plugin` 1.2 ya declara compatibilidad con Vite 6, así que no hizo falta tocar el plugin ni su configuración.
 - **`frontend/package.json`**: la cadena de herramientas del frontend pasa a Vite 6 (`~5.4.14` → `^6.4.6`), Vitest 4 (`^2.1.8` → `^4.1.12`), jsdom 31 (`^25.0.1` → `^31.3.0`), Cypress 16 (`^13.17.0` → `^16.7.0`), Swiper 12 (`^11.2.2` → `^12.2.0`), Faker 10 (`^9.4.0` → `^10.6.0`) y `@unhead/vue` 3 (`^1.11.0` → `^3.5.5`). Los majors que quedaban eran los que sostenían los últimos avisos: Vite 5 con el servidor de desarrollo expuesto a la red, jsdom 25 y Vitest 2 con `minimatch` vulnerable. `@vitejs/plugin-legacy` se retiró porque ya no acompaña a Vite 6.
 - **`frontend/pnpm-workspace.yaml`**: se fijan cuatro transitivas con selectores de dos niveles (`oxfmt>tinypool`, `js-beautify>glob`, `editorconfig>minimatch` y `@vue/language-core>minimatch`). Un override global de `minimatch` rompe la copia invocable que carga ESLint, y un selector de tres niveles no sobrevive a la regeneración del lockfile.
 - **`frontend/vite.config.ts`**: la configuración de las pruebas pasa a `defineConfig` de `vitest/config`; Vitest 4 ya no usa la referencia de tipos de tres barras.
