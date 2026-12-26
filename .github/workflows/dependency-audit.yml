@@ -130,7 +130,19 @@ jobs:
           code=$?
           set -e
           count=$(jq -r 'if type == "object" and has("advisories") then ([(.advisories // {}) | .. | objects | select(has("packageName") and has("title"))] | length) else empty end' composer-audit.json 2>/dev/null) || count=''
-          if ! composer config repositories --json 2>/dev/null | jq -e 'has("packagist.org")' >/dev/null 2>&1; then
+          # Composer exits 0 with an empty report when the advisory source is
+          # switched off, so the source has to be checked. The check fails
+          # closed: the manifest must not turn packagist.org off, and the
+          # resolved configuration must report it as enabled. A configuration
+          # that cannot be read proves nothing, so it counts as disabled.
+          disabled=0
+          if jq -e '(.repositories // {}) | ."packagist.org" == false' composer.json >/dev/null 2>&1; then
+            disabled=1
+          fi
+          if ! composer config repositories --json 2>/dev/null | jq -e 'if type == "object" then (has("packagist.org") and (."packagist.org" != false)) else false end' >/dev/null 2>&1; then
+            disabled=1
+          fi
+          if [ "$disabled" = 1 ]; then
             count=''
             echo 'packagist.org is not enabled, so the Composer audit cannot see any advisory.' >> "$GITHUB_STEP_SUMMARY"
           fi
