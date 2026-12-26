@@ -99,10 +99,10 @@ sudo apt update && sudo apt upgrade -y
 ### 3.2 Instalar dependencias
 
 ```bash
-# PHP 8.2+
+# PHP 8.3+
 sudo add-apt-repository ppa:ondrej/php
 sudo apt update
-sudo apt install php8.2 php8.2-cli php8.2-fpm php8.2-mysql php8.2-xml php8.2-mbstring php8.2-tokenizer php8.2-curl php8.2-zip php8.2-gd php8.2-intl php8.2-imagick
+sudo apt install php8.3 php8.3-cli php8.3-fpm php8.3-mysql php8.3-xml php8.3-mbstring php8.3-tokenizer php8.3-curl php8.3-zip php8.3-gd php8.3-intl php8.3-imagick
 
 # Composer
 curl -sS https://getcomposer.org/installer | php
@@ -237,7 +237,7 @@ server {
 
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;
+        fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
     }
@@ -339,7 +339,7 @@ server {
 
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;
+        fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
     }
