@@ -3,7 +3,7 @@
 ## Project Structure
 
 Monorepo with two directories:
-- `backend/` — Laravel 11 backend (PHP 8.2+)
+- `backend/` — Laravel 12 backend (PHP 8.3+)
 - `frontend/` — Ionic Vue 8 frontend (Node.js, pnpm)
 
 ## Developer Commands
@@ -67,13 +67,13 @@ gitignored para que cada desarrollador mantenga sus valores locales reales.
 ## Architecture
 
 ### Backend (`backend/`)
-- **Laravel 11** con PHP 8.2+
+- **Laravel 12** con PHP 8.3+
 - `app/Http/Controllers/` — API Controllers (Admin, Auth, Posts, System, etc.)
 - `app/Models/` — Eloquent models (Post, Project, Certificate, Experience, etc.)
 - `app/Services/` — PermissionService, RoleSyncService, SsoApiService
 - `app/Http/Middleware/` — Cors, PermissionMiddleware
 - `routes/api.php` — All API endpoints
-- `config/sso.php` — SSO client configuration (lcobucci/jwt ^5.0)
+- `config/sso.php` — SSO client configuration (lcobucci/jwt ^5.7)
 - **Authentication:** SSO client against external server (JWT + JWKS + DPoP)
 - **Database:** SQLite by default
 - **CI/CD:** GitHub Actions (`.github/workflows/release.yml`, tag-based deploy on `v*`)
