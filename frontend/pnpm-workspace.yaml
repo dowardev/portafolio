@@ -13,6 +13,11 @@ overrides:
   oxfmt>tinypool: 2.1.2
   # @vue/test-utils pulls js-beautify, which pulls glob and editorconfig.
   js-beautify>glob: 14.0.9
-  editorconfig>minimatch: 11.0.22
+  editorconfig>minimatch: 11.0.25
   # vue-tsc pulls @vue/language-core, which pulls minimatch.
-  '@vue/language-core>minimatch': 11.0.22
+  '@vue/language-core>minimatch': 11.0.25
+  # The typed linter and the glob of the beautifier pin minimatch 11.0.22 and
+  # 11.0.23; the compile time denial of service of the repeated merge key
+  # recomputation is fixed in 11.0.25.
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.25
+  'glob@14.0.9>minimatch': 11.0.25
