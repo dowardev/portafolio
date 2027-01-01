@@ -35,8 +35,8 @@ importers:
         specifier: ^0.0.4
         version: 0.0.4(react@19.2.5)(vue@3.5.48(typescript@5.9.3))
       '@tu-org/sso-client':
-        specifier: npm:@dowardev/sso-client@^0.2.3
-        version: '@dowardev/sso-client@0.2.3'
+        specifier: npm:@dowardev/sso-client@^0.4.1
+        version: '@dowardev/sso-client@0.4.1'
       '@unhead/vue':
         specifier: ^3.5.5
         version: 3.5.5(esbuild@0.25.12)(rollup@4.71.1)(vite@6.4.6(terser@5.51.4))(vue@3.5.48(typescript@5.9.3))
@@ -182,8 +182,8 @@ packages:
   '@cypress/xvfb@1.2.4':
     resolution: {integrity: sha512-skbBzPggOVYCbnGgV+0dmBdW/s77ZkAOXIC1knS8NagwDjBrNC1LuXtQJeiN6l+m7lzmHtaoUw/ctJKdqkG57Q==}
 
-  '@dowardev/sso-client@0.2.3':
-    resolution: {integrity: sha512-lp/JcfK0ln+QMaB2UtW57pKiZydIgPcveHpHZc1xdhZpZbyIV8CWCGHJ73RiHvCbfQ1iObBym92w61zQhxomNA==}
+  '@dowardev/sso-client@0.4.1':
+    resolution: {integrity: sha512-nnllElPooaomQ3xoTjj/yPOBYfrC2JUe61O5RRnecR2yh9/IxFshhy19jsZoOXUnN0cDimDJKojTrdqEwR8/4Q==}
 
   '@dual-bundle/import-meta-resolve@4.2.1':
     resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
@@ -2894,7 +2894,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@dowardev/sso-client@0.2.3':
+  '@dowardev/sso-client@0.4.1':
     dependencies:
       '@scure/bip39': 2.5.0
       axios: 1.23.0
